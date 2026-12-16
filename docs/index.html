@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="fr">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vérification de reçu</title>
+<style>body{font-family:Arial,sans-serif;background:#F4F7F5;color:#1c2b24;margin:0;padding:16px}h1{color:#1B4332;font-size:1.3rem}dl{background:#fff;padding:14px;border-radius:8px}dt{color:#2D6A4F;font-weight:bold}dd{margin:0 0 10px}</style></head>
+<body><h1>GestEcole Pro : vérification de reçu</h1><p id="etat">Vérification...</p><dl id="fiche"></dl>
+<p>Ces informations datent de l'impression du reçu. Pour savoir s'il a été annulé depuis, contactez l'école.</p>
+<script>
+const CLE_PUBLIQUE="U4iUYmN4R6ylGeDVXScvCT2YYwV35ZFTzgvqiipLaAY";
+const NOMS={e:"École",m:"Matricule",n:"Élève",c:"Classe",p:"Montant payé (FCFA)",r:"Reste à payer (FCFA)",g:"Moyenne des compositions du mois",a:"Année scolaire",t:"Trimestre"};
+const octets=t=>Uint8Array.from(atob(t.replace(/-/g,"+").replace(/_/g,"/")),c=>c.charCodeAt(0));
+async function verifier(){
+  const etat=document.getElementById("etat"),fiche=document.getElementById("fiche");
+  fiche.textContent="";
+  const q=new URLSearchParams(location.hash.slice(1)),d=q.get("d"),s=q.get("s");
+  if(!d||!s){etat.textContent="Scannez le QR code d'un reçu.";return;}
+  try{
+    const cle=await crypto.subtle.importKey("raw",octets(CLE_PUBLIQUE),{name:"Ed25519"},false,["verify"]);
+    if(!await crypto.subtle.verify({name:"Ed25519"},cle,octets(s),new TextEncoder().encode(d))){etat.textContent="❌ Signature invalide : ne faites pas confiance à ce reçu.";return;}
+    const donnees=JSON.parse(new TextDecoder().decode(octets(d)));
+    etat.textContent="✅ Reçu signé par l'école.";
+    for(const [k,nom] of Object.entries(NOMS)){
+      const dt=document.createElement("dt"),dd=document.createElement("dd");
+      dt.textContent=nom;dd.textContent=donnees[k]??"";fiche.append(dt,dd);
+    }
+  }catch(erreur){etat.textContent="Vérification impossible : page non configurée, lien abîmé ou navigateur trop ancien.";}
+}
+addEventListener("hashchange",verifier);verifier();
+</script></body></html>
